@@ -1,0 +1,25 @@
+[package]
+name = "neji-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "neji"
+path = "src/main.rs"
+
+[dependencies]
+neji-core = { path = "../neji-core" }
+clap.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+reqwest.workspace = true
+axum.workspace = true
+tower-http.workspace = true
+tempfile.workspace = true
+uuid.workspace = true
+url.workspace = true
+chrono.workspace = true

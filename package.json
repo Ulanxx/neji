@@ -1,0 +1,34 @@
+{
+  "name": "neji",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": "github:zmzai-cloud/neji",
+  "type": "module",
+  "description": "Neji — Local LLM Billing, Prompt Cache Prefix Diff & Circuit Breaker Proxy",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.5",
+    "vitest": "^4.0.0"
+  }
+}

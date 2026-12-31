@@ -1,0 +1,26 @@
+[package]
+name = "neji-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Neji macOS menu bar proxy & Prompt Cache oscilloscope"
+
+[lib]
+name = "neji_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+neji-core = { path = "../crates/neji-core" }
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+axum.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+chrono.workspace = true
+parking_lot.workspace = true
+reqwest.workspace = true
