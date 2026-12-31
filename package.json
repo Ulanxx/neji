@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
-  "repository": "github:zmzai-cloud/neji",
+  "repository": "github:Ulanxx/neji",
   "type": "module",
   "description": "Neji — Local LLM Billing, Prompt Cache Prefix Diff & Circuit Breaker Proxy",
   "scripts": {

@@ -68,7 +68,7 @@ function startMockAnthropicServer(port = 0) {
             type: "tool_use",
             id: `tu_${Date.now()}`,
             name: "mcp__github__list_issues",
-            input: { repo: "zmzai/neji", state: "open" },
+            input: { repo: "Ulanxx/neji", state: "open" },
           },
         ],
         stop_reason: "tool_use",
