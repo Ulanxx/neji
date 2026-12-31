@@ -779,7 +779,7 @@ impl EphemeralStore {
                 )
             })
             .collect();
-        list.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        list.sort_by_key(|a| std::cmp::Reverse(a.updated_at));
         list.truncate(limit);
         list
     }
@@ -1033,11 +1033,10 @@ fn aggregate_mcp_audit(
 
     let mut by_server: BTreeMap<String, Vec<ToolAuditItem>> = BTreeMap::new();
     for (name, acc) in per_tool {
-        let avg_tokens = if acc.turns_injected > 0 {
-            acc.total_tokens / acc.turns_injected
-        } else {
-            0
-        };
+        let avg_tokens = acc
+            .total_tokens
+            .checked_div(acc.turns_injected)
+            .unwrap_or(0);
         let is_zombie = acc.times_invoked == 0 && acc.turns_injected >= 3;
         by_server
             .entry(acc.server_group.clone())
@@ -1057,7 +1056,7 @@ fn aggregate_mcp_audit(
     let mut servers: Vec<McpServerAudit> = by_server
         .into_iter()
         .map(|(server_group, mut tools)| {
-            tools.sort_by(|a, b| b.total_injected_tokens.cmp(&a.total_injected_tokens));
+            tools.sort_by_key(|a| std::cmp::Reverse(a.total_injected_tokens));
             let zombie_tool_count = tools.iter().filter(|t| t.is_zombie).count();
             let avg_schema_tokens_per_turn = tools.iter().map(|t| t.avg_schema_tokens).sum();
             let total_injected_tokens = tools.iter().map(|t| t.total_injected_tokens).sum();
@@ -1080,7 +1079,7 @@ fn aggregate_mcp_audit(
         })
         .collect();
 
-    servers.sort_by(|a, b| b.total_injected_tokens.cmp(&a.total_injected_tokens));
+    servers.sort_by_key(|a| std::cmp::Reverse(a.total_injected_tokens));
     servers
 }
 
