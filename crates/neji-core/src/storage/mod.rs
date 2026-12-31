@@ -5,7 +5,7 @@ use crate::types::{
     CacheStatus, McpServerAudit, SessionSource, SessionSummary, TodaySummary, ToolAuditItem,
     TrayHealth, TurnRecord, WireProtocol,
 };
-use chrono::{Datelike, DateTime, Duration, Local, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Duration, Local, TimeZone, Utc};
 use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
@@ -380,7 +380,11 @@ impl SqliteStore {
                 turn.cost.simulated_savings_usd,
                 if turn.cost.unpriced { 1 } else { 0 },
                 if turn.guardrail.blocked { 1 } else { 0 },
-                if !turn.guardrail.warnings.is_empty() { 1 } else { 0 },
+                if !turn.guardrail.warnings.is_empty() {
+                    1
+                } else {
+                    0
+                },
                 payload_json,
             ],
         )?;
@@ -396,7 +400,16 @@ impl SqliteStore {
              ORDER BY updated_at DESC
              LIMIT ?1",
         )?;
-        type SessionRow = (String, String, String, String, String, String, String, String);
+        type SessionRow = (
+            String,
+            String,
+            String,
+            String,
+            String,
+            String,
+            String,
+            String,
+        );
         let rows: Vec<SessionRow> = stmt
             .query_map(params![limit as i64], |r| {
                 Ok((
@@ -453,9 +466,8 @@ impl SqliteStore {
 
     fn recent_turns(&self, limit: usize) -> Result<Vec<TurnRecord>, StorageError> {
         let conn = self.conn.lock();
-        let mut stmt = conn.prepare(
-            "SELECT payload_json FROM turns ORDER BY created_at DESC LIMIT ?1",
-        )?;
+        let mut stmt =
+            conn.prepare("SELECT payload_json FROM turns ORDER BY created_at DESC LIMIT ?1")?;
         let mut turns: Vec<TurnRecord> = stmt
             .query_map(params![limit as i64], |r| r.get::<_, String>(0))?
             .filter_map(|res| res.ok())
@@ -532,10 +544,8 @@ impl SqliteStore {
     fn prune(&self, retention_days: u32, max_db_mb: u32) -> Result<u64, StorageError> {
         let cutoff = (Utc::now() - Duration::days(retention_days as i64)).to_rfc3339();
         let conn = self.conn.lock();
-        let mut deleted = conn.execute(
-            "DELETE FROM turns WHERE created_at < ?1",
-            params![cutoff],
-        )? as u64;
+        let mut deleted =
+            conn.execute("DELETE FROM turns WHERE created_at < ?1", params![cutoff])? as u64;
         conn.execute(
             "DELETE FROM sessions WHERE id NOT IN (SELECT DISTINCT session_id FROM turns)",
             [],
@@ -718,9 +728,7 @@ impl EphemeralStore {
 
     fn get_blob(&self, hash: &str) -> Option<Vec<u8>> {
         let guard = self.blobs.read();
-        guard
-            .get(hash)
-            .and_then(|c| decompress_blob(c).ok())
+        guard.get(hash).and_then(|c| decompress_blob(c).ok())
     }
 
     fn record_turn(&self, turn: &TurnRecord, source: SessionSource, title: &str) {
@@ -1177,7 +1185,11 @@ mod tests {
         };
 
         store
-            .record_turn(&make_turn("t1", "s1", 1.25), SessionSource::Interactive, "dev")
+            .record_turn(
+                &make_turn("t1", "s1", 1.25),
+                SessionSource::Interactive,
+                "dev",
+            )
             .unwrap();
         store
             .record_turn(&make_turn("t2", "s2", 9.99), SessionSource::CiRun, "ci")

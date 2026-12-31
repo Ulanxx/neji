@@ -80,11 +80,9 @@ pub fn update_tray<R: Runtime>(
 }
 
 /// 初始化顶部菜单栏图标、右键菜单与 Popover 贴顶切换逻辑。
-pub fn setup_tray<R: Runtime>(
-    app: &AppHandle<R>,
-    runtime_path: PathBuf,
-) -> tauri::Result<()> {
-    let show_popover = MenuItem::with_id(app, "show_popover", "Show Oscilloscope", true, None::<&str>)?;
+pub fn setup_tray<R: Runtime>(app: &AppHandle<R>, runtime_path: PathBuf) -> tauri::Result<()> {
+    let show_popover =
+        MenuItem::with_id(app, "show_popover", "Show Oscilloscope", true, None::<&str>)?;
     let open_main = MenuItem::with_id(app, "open_main", "Open Inspector", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Neji", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show_popover, &open_main, &quit])?;

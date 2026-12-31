@@ -322,9 +322,13 @@ export function PrefixDiffView({
                 style={{ cursor: "pointer" }}
                 onClick={() => void toggleBlob(sec.blob_hash)}
               >
-                <span className="mono" style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                  {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                  {sec.label}
+                <span className="mono section-label-cell" title={sec.label}>
+                  {isOpen ? (
+                    <ChevronDown size={13} style={{ flexShrink: 0 }} />
+                  ) : (
+                    <ChevronRight size={13} style={{ flexShrink: 0 }} />
+                  )}
+                  <span className="section-label-text">{sec.label}</span>
                 </span>
                 <span style={{ color: "var(--ink-2)" }}>
                   {sec.has_cache_control ? (

@@ -101,12 +101,12 @@ export function MainApp() {
     <div className="main-shell">
       {/* 顶部精密仪器栏（Tauri Overlay Titlebar 兼容） */}
       <header className={`main-titlebar ${transport.isTauri ? "" : "web-mode"}`}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <div className="brand-mark">
             <span className={`status-dot ${today?.health ?? "idle"}`} />
             <span>NEJI</span>
           </div>
-          <span className="badge mono">http://{proxyAddr}</span>
+          <span className="badge mono titlebar-hide-compact">http://{proxyAddr}</span>
           {status?.ephemeral && <span className="badge warn">{tr.ephemeral}</span>}
           <button type="button" onClick={() => void copyEnv()}>
             {copiedEnv ? <Check size={13} /> : <Copy size={13} />}
@@ -114,8 +114,8 @@ export function MainApp() {
           </button>
         </div>
 
-        <div className="no-drag" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div className="mono" style={{ display: "flex", gap: 12, fontSize: 12 }}>
+        <div className="no-drag" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div className="mono titlebar-metrics">
             <span>
               {tr.spent}: <strong>{formatUsd(today?.actual_cost_usd ?? 0, 2)}</strong>
             </span>

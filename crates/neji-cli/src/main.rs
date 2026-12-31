@@ -779,7 +779,11 @@ fn cmd_report(
 
     let target_sid = match session_id {
         Some(id) => id,
-        None => match store.list_sessions(1).ok().and_then(|v| v.into_iter().next()) {
+        None => match store
+            .list_sessions(1)
+            .ok()
+            .and_then(|v| v.into_iter().next())
+        {
             Some(s) => s.id,
             None => {
                 eprintln!("No recorded sessions found.");
@@ -916,10 +920,22 @@ mod tests {
 
     #[test]
     fn self_loop_detector_blocks_chaining_into_running_neji() {
-        assert!(is_self_loop_url("http://127.0.0.1:4318", Some("127.0.0.1:4318")));
-        assert!(is_self_loop_url("http://localhost:4318/v1", Some("127.0.0.1:4318")));
-        assert!(!is_self_loop_url("http://127.0.0.1:9999/v1", Some("127.0.0.1:4318")));
-        assert!(!is_self_loop_url("https://api.openai.com/v1", Some("127.0.0.1:4318")));
+        assert!(is_self_loop_url(
+            "http://127.0.0.1:4318",
+            Some("127.0.0.1:4318")
+        ));
+        assert!(is_self_loop_url(
+            "http://localhost:4318/v1",
+            Some("127.0.0.1:4318")
+        ));
+        assert!(!is_self_loop_url(
+            "http://127.0.0.1:9999/v1",
+            Some("127.0.0.1:4318")
+        ));
+        assert!(!is_self_loop_url(
+            "https://api.openai.com/v1",
+            Some("127.0.0.1:4318")
+        ));
     }
 
     #[test]
@@ -965,7 +981,10 @@ mod tests {
             notes: vec![],
         };
         let report = evaluate_ci_gates(&[t], 5, Some(0.10), Some(1.0), true, false);
-        assert!(!report.gate_passed, "开启 --fail-on-stabilizable-miss 时即使上游变绿也应卡住 CI");
+        assert!(
+            !report.gate_passed,
+            "开启 --fail-on-stabilizable-miss 时即使上游变绿也应卡住 CI"
+        );
         assert_eq!(report.stabilizable_raw_misses, 1);
     }
 }

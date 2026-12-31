@@ -113,12 +113,9 @@ pub fn neji_apply_override(
     add_budget_usd: f64,
     ignore_loop_turns: u32,
 ) -> RuntimeStatus {
-    state.engine.apply_session_override(
-        &session_id,
-        allow_once,
-        add_budget_usd,
-        ignore_loop_turns,
-    );
+    state
+        .engine
+        .apply_session_override(&session_id, allow_once, add_budget_usd, ignore_loop_turns);
     state.engine.runtime_status()
 }
 

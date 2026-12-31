@@ -1,6 +1,6 @@
 //! 三协议解析器（Anthropic Messages / OpenAI Chat / OpenAI Responses）与无缓冲 SSE 增量状态机。
 
-use crate::types::{ResponseSummary, ToolCallRecord, TokenUsage, WireProtocol};
+use crate::types::{ResponseSummary, TokenUsage, ToolCallRecord, WireProtocol};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -99,7 +99,10 @@ pub fn parse_request(
         .and_then(|v| v.as_str())
         .unwrap_or("unknown")
         .to_string();
-    let stream = body.get("stream").and_then(|v| v.as_bool()).unwrap_or(false);
+    let stream = body
+        .get("stream")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let prompt_cache_key = body
         .get("prompt_cache_key")
         .and_then(|v| v.as_str())
@@ -200,7 +203,10 @@ pub fn parse_request(
             // 3. Anthropic messages[]
             if let Some(msgs) = body.get("messages").and_then(|v| v.as_array()) {
                 for (idx, msg) in msgs.iter().enumerate() {
-                    let role = msg.get("role").and_then(|v| v.as_str()).unwrap_or("unknown");
+                    let role = msg
+                        .get("role")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("unknown");
                     let raw_text = message_readable_text(msg);
                     if first_user_preview.is_empty() && role == "user" {
                         first_user_preview = truncate_preview(&raw_text, 72);
@@ -228,7 +234,10 @@ pub fn parse_request(
         WireProtocol::OpenaiChat => {
             if let Some(msgs) = body.get("messages").and_then(|v| v.as_array()) {
                 for (idx, msg) in msgs.iter().enumerate() {
-                    let role = msg.get("role").and_then(|v| v.as_str()).unwrap_or("unknown");
+                    let role = msg
+                        .get("role")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("unknown");
                     let raw_text = message_readable_text(msg);
                     if first_user_preview.is_empty() && role == "user" {
                         first_user_preview = truncate_preview(&raw_text, 72);
@@ -523,10 +532,8 @@ pub fn parse_non_stream_response(
                     }
                     if let Some(tcs) = msg.get("tool_calls").and_then(|v| v.as_array()) {
                         for tc in tcs {
-                            let call_id = tc
-                                .get("id")
-                                .and_then(|v| v.as_str())
-                                .map(|s| s.to_string());
+                            let call_id =
+                                tc.get("id").and_then(|v| v.as_str()).map(|s| s.to_string());
                             let func = tc.get("function");
                             let name = func
                                 .and_then(|f| f.get("name"))

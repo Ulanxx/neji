@@ -71,7 +71,9 @@ impl RuntimeMetadata {
 }
 
 /// 探测已有常驻控制面是否存活并返回最新 `RuntimeStatus`。
-pub async fn probe_running_instance(runtime_path: &Path) -> Option<(RuntimeMetadata, RuntimeStatus)> {
+pub async fn probe_running_instance(
+    runtime_path: &Path,
+) -> Option<(RuntimeMetadata, RuntimeStatus)> {
     let meta = RuntimeMetadata::load(runtime_path)?;
     let client = reqwest::Client::builder()
         .no_proxy()
@@ -127,7 +129,11 @@ struct TokenQuery {
     since_days: Option<u32>,
 }
 
-fn check_auth(state: &ControlState, headers: &HeaderMap, query_token: Option<&str>) -> Result<(), StatusCode> {
+fn check_auth(
+    state: &ControlState,
+    headers: &HeaderMap,
+    query_token: Option<&str>,
+) -> Result<(), StatusCode> {
     // 校验 Origin 防止恶意网页跨站访问本地回环控制 API
     if let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) {
         let ok_origin = origin.starts_with("http://127.0.0.1:")

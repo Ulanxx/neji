@@ -36,18 +36,16 @@ pub fn apply_lossless_rewrites(
     let mut dry_run_breakpoint_tokens = 0u64;
 
     // 1. 递归规范化 tool schema 的 JSON Object 键名顺序（100% 语义等价）
-    if cfg.stabilize_schema_keys
-        && stabilize_tool_schema_keys(&mut body) {
-            action.stabilized_schema_keys = true;
-            modified = true;
-        }
+    if cfg.stabilize_schema_keys && stabilize_tool_schema_keys(&mut body) {
+        action.stabilized_schema_keys = true;
+        modified = true;
+    }
 
     // 2. 断点安全的 `tools[]` 数组排序（严防打断用户已有 Anthropic cache_control）
-    if cfg.stabilize_tools_order
-        && stabilize_tools_array_safely(&mut body) {
-            action.stabilized_tools_order = true;
-            modified = true;
-        }
+    if cfg.stabilize_tools_order && stabilize_tools_array_safely(&mut body) {
+        action.stabilized_tools_order = true;
+        modified = true;
+    }
 
     // 3. Anthropic `cache_control` 安全自动补齐（限定原生 anthropic 线协议，不向第三方中转注入非标字段）
     let allow_anthropic_bp = protocol == WireProtocol::Anthropic
@@ -159,7 +157,9 @@ fn stabilize_tools_array_safely(body: &mut Value) -> bool {
             .and_then(|t| t.as_object_mut())
             .and_then(|m| m.remove("cache_control"));
         tools.sort_by_key(|t| extract_tool_name(t).unwrap_or_default());
-        if let (Some(cc), Some(last_obj)) = (saved_cc, tools.last_mut().and_then(|t| t.as_object_mut())) {
+        if let (Some(cc), Some(last_obj)) =
+            (saved_cc, tools.last_mut().and_then(|t| t.as_object_mut()))
+        {
             last_obj.insert("cache_control".to_string(), cc);
         }
     } else {
@@ -242,13 +242,11 @@ fn inject_anthropic_breakpoints(body: &mut Value, existing_breakpoints: usize) -
         if let Some(msgs) = body.get_mut("messages").and_then(|v| v.as_array_mut()) {
             if msgs.len() >= 2 {
                 let target_idx = msgs.len() - 2;
-                let has_recent_bp = msgs[target_idx..]
-                    .iter()
-                    .any(message_has_breakpoint);
-                if !has_recent_bp
-                    && attach_breakpoint_to_message(&mut msgs[target_idx], ephemeral) {
-                        added += 1;
-                    }
+                let has_recent_bp = msgs[target_idx..].iter().any(message_has_breakpoint);
+                if !has_recent_bp && attach_breakpoint_to_message(&mut msgs[target_idx], ephemeral)
+                {
+                    added += 1;
+                }
             }
         }
     }
@@ -361,10 +359,7 @@ pub fn evaluate_pre_flight(
 
     // 规则 3：重复工具调用死循环侦测（严格锚定连续 N 轮相同工具调用指纹）
     let loop_mode = cfg.effective_loop_mode();
-    if loop_mode != GuardMode::Off
-        && next_turn_idx > ignore_loop_until
-        && cfg.loop_threshold >= 2
-    {
+    if loop_mode != GuardMode::Off && next_turn_idx > ignore_loop_until && cfg.loop_threshold >= 2 {
         if let Some((tool_name, streak)) =
             detect_repeated_tool_loop(session_turns, cfg.loop_threshold as usize)
         {
@@ -424,7 +419,10 @@ pub fn evaluate_pre_flight(
 }
 
 /// 检测会话最近 `threshold` 轮是否连续发出完全相同的工具调用指纹。
-pub fn detect_repeated_tool_loop(turns: &[TurnRecord], threshold: usize) -> Option<(String, usize)> {
+pub fn detect_repeated_tool_loop(
+    turns: &[TurnRecord],
+    threshold: usize,
+) -> Option<(String, usize)> {
     if turns.len() < threshold {
         return None;
     }
@@ -624,8 +622,14 @@ mod tests {
             ..Default::default()
         };
         let verdict = evaluate_pre_flight(&cfg, &turns, 1.0, 1.0, true, None);
-        assert!(!verdict.blocked, "持续 Cache Miss 只能告警，绝不能发 429 拦截");
-        assert!(verdict.warnings.iter().any(|w| w.contains("Continuous cache bleed")));
+        assert!(
+            !verdict.blocked,
+            "持续 Cache Miss 只能告警，绝不能发 429 拦截"
+        );
+        assert!(verdict
+            .warnings
+            .iter()
+            .any(|w| w.contains("Continuous cache bleed")));
     }
 
     #[test]
@@ -669,7 +673,8 @@ mod tests {
         let turns: Vec<_> = (1..=5).map(make_loop_turn).collect();
 
         // 开箱默认 Warn 不拦截
-        let warn_verdict = evaluate_pre_flight(&GuardrailConfig::default(), &turns, 0.5, 0.5, true, None);
+        let warn_verdict =
+            evaluate_pre_flight(&GuardrailConfig::default(), &turns, 0.5, 0.5, true, None);
         assert!(!warn_verdict.blocked);
         assert!(!warn_verdict.warnings.is_empty());
 
@@ -680,6 +685,9 @@ mod tests {
         };
         let block_verdict = evaluate_pre_flight(&block_cfg, &turns, 0.5, 0.5, true, None);
         assert!(block_verdict.blocked);
-        assert_eq!(block_verdict.tripped_rule.as_deref(), Some("repeated_tool_loop"));
+        assert_eq!(
+            block_verdict.tripped_rule.as_deref(),
+            Some("repeated_tool_loop")
+        );
     }
 }

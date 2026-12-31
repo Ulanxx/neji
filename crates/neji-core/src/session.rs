@@ -107,6 +107,17 @@ impl SessionTracker {
                     };
                 }
             }
+            // 请求显式携带了全新的 x-neji-session / prompt_cache_key：必须开启独立新会话，绝不回落并入其他会话
+            let cross_hint = auth_fingerprint
+                .and_then(|afp| self.check_cross_session_drift(parsed, profile, afp, now));
+            return SessionMatch {
+                session_id: format!("sess_{}", &Uuid::new_v4().simple().to_string()[..12]),
+                parent_turn_id: None,
+                turn_index: 1,
+                is_new_session: true,
+                prev_turn_at: None,
+                cross_session_drift_hint: cross_hint,
+            };
         }
 
         // 3. 零配置隐式轨道：比对 30 分钟内活跃同 (protocol, profile, model) 会话的消息历史前缀
@@ -194,9 +205,8 @@ impl SessionTracker {
         }
 
         // 4. 全新会话：检查跨会话 5 分钟内同 Auth 摘要是否出现 tools+system 仅排序抖动（弱提示，绝不标红柱）
-        let cross_hint = auth_fingerprint.and_then(|afp| {
-            self.check_cross_session_drift(parsed, profile, afp, now)
-        });
+        let cross_hint = auth_fingerprint
+            .and_then(|afp| self.check_cross_session_drift(parsed, profile, afp, now));
 
         SessionMatch {
             session_id: format!("sess_{}", &Uuid::new_v4().simple().to_string()[..12]),
@@ -291,7 +301,13 @@ impl SessionTracker {
         auth_fp: &str,
         now: DateTime<Utc>,
     ) -> Option<String> {
-        let key = format!("{}:{}:{}:{}", parsed.protocol.as_str(), profile, parsed.model, auth_fp);
+        let key = format!(
+            "{}:{}:{}:{}",
+            parsed.protocol.as_str(),
+            profile,
+            parsed.model,
+            auth_fp
+        );
         let (raw_h, canon_h) = compute_tools_system_hashes(parsed)?;
         let guard = self.cross_session_prefix.read();
         let prev = guard.get(&key)?;
@@ -314,7 +330,13 @@ impl SessionTracker {
         auth_fp: &str,
         now: DateTime<Utc>,
     ) {
-        let key = format!("{}:{}:{}:{}", parsed.protocol.as_str(), profile, parsed.model, auth_fp);
+        let key = format!(
+            "{}:{}:{}:{}",
+            parsed.protocol.as_str(),
+            profile,
+            parsed.model,
+            auth_fp
+        );
         if let Some((raw_h, canon_h)) = compute_tools_system_hashes(parsed) {
             self.cross_session_prefix.write().insert(
                 key,
@@ -361,5 +383,8 @@ fn compute_tools_system_hashes(parsed: &ParsedRequest) -> Option<(String, String
     for item in canon_items {
         canon_h.update(item.as_bytes());
     }
-    Some((hex::encode(raw_h.finalize()), hex::encode(canon_h.finalize())))
+    Some((
+        hex::encode(raw_h.finalize()),
+        hex::encode(canon_h.finalize()),
+    ))
 }

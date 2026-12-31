@@ -3,9 +3,7 @@
 use crate::config::{GuardrailConfig, NejiConfig, UpstreamProfile};
 use crate::diff::{analyze_turn_diff, persist_sections};
 use crate::event_bus::EventBus;
-use crate::guardrail::{
-    apply_lossless_rewrites, build_tripped_429_body, evaluate_pre_flight,
-};
+use crate::guardrail::{apply_lossless_rewrites, build_tripped_429_body, evaluate_pre_flight};
 use crate::mcp_audit::{classify_tools, parse_mcp_server_names_from_paths};
 use crate::pricing::{ModelPrice, PricingCatalog};
 use crate::protocol::{parse_non_stream_response, parse_request, SseAccumulator};
@@ -322,10 +320,7 @@ fn join_upstream(base: &str, path: &str, query: Option<&str>) -> String {
 }
 
 /// 代理入口处理函数。
-async fn handle_proxy_request(
-    State(engine): State<Arc<NejiEngine>>,
-    req: Request,
-) -> Response {
+async fn handle_proxy_request(State(engine): State<Arc<NejiEngine>>, req: Request) -> Response {
     let start = Instant::now();
     let method = req.method().clone();
     let uri = req.uri().clone();
@@ -381,10 +376,12 @@ async fn handle_proxy_request(
     let raw_refs = persist_sections(&engine.store, &raw_parsed.sections);
 
     // 2. 会话归簇（先用 raw 归簇以供熔断预检）
-    let sess_match =
-        engine
-            .sessions
-            .resolve(&raw_parsed, &route.profile_name, &raw_refs, auth_fp.as_deref());
+    let sess_match = engine.sessions.resolve(
+        &raw_parsed,
+        &route.profile_name,
+        &raw_refs,
+        auth_fp.as_deref(),
+    );
     let session_turns = engine
         .store
         .get_session_turns(&sess_match.session_id)
@@ -479,11 +476,10 @@ async fn handle_proxy_request(
             fix_prompt: None,
             notes: vec![msg.clone()],
         };
-        let _ = engine.store.record_turn(
-            &blocked_turn,
-            engine.source,
-            &raw_parsed.first_user_preview,
-        );
+        let _ =
+            engine
+                .store
+                .record_turn(&blocked_turn, engine.source, &raw_parsed.first_user_preview);
         let today = engine.store.today_summary().unwrap_or_default();
         engine.event_bus.publish(RealtimeEvent::GuardrailAlert {
             session_id: sess_match.session_id,
@@ -593,7 +589,8 @@ async fn handle_proxy_request(
         }
     }
 
-    let (sent_parsed, sent_refs) = if rewrite.modified && !used_raw_fallback {
+    let actually_rewritten = rewrite.modified && !used_raw_fallback;
+    let (sent_parsed, sent_refs) = if actually_rewritten {
         let sp = parse_request(protocol, &rewrite.body, explicit_session);
         let sr = persist_sections(&engine.store, &sp.sections);
         (sp, sr)
@@ -621,6 +618,7 @@ async fn handle_proxy_request(
         raw_refs,
         sent_parsed,
         sent_refs,
+        actually_rewritten,
         action: rewrite.action,
         dry_run_breakpoint_tokens: rewrite.dry_run_breakpoint_tokens,
         auth_fp,
@@ -645,11 +643,7 @@ async fn handle_proxy_request(
                         acc.push_chunk(&chunk);
                     }
                     Err(e) => {
-                        let _ = tx
-                            .send(Err(std::io::Error::other(
-                                e.to_string(),
-                            )))
-                            .await;
+                        let _ = tx.send(Err(std::io::Error::other(e.to_string()))).await;
                         break;
                     }
                 }
@@ -693,6 +687,7 @@ struct FinalizeTurnContext {
     raw_refs: Vec<crate::types::SectionRef>,
     sent_parsed: crate::protocol::ParsedRequest,
     sent_refs: Vec<crate::types::SectionRef>,
+    actually_rewritten: bool,
     action: GuardrailAction,
     dry_run_breakpoint_tokens: u64,
     auth_fp: Option<String>,
@@ -744,21 +739,25 @@ fn finalize_and_record(
         false,
     );
 
-    let raw_diff = analyze_turn_diff(
-        &ctx.engine.store,
-        ctx.protocol,
-        &ctx.raw_parsed.model,
-        min_cacheable,
-        default_ttl,
-        ctx.sess_match.is_new_session,
-        ctx.sess_match.prev_turn_at,
-        prev_actual_in,
-        prev_raw_refs,
-        &ctx.raw_parsed,
-        &ctx.raw_refs,
-        &usage,
-        true,
-    );
+    let raw_diff = if ctx.actually_rewritten {
+        analyze_turn_diff(
+            &ctx.engine.store,
+            ctx.protocol,
+            &ctx.raw_parsed.model,
+            min_cacheable,
+            default_ttl,
+            ctx.sess_match.is_new_session,
+            ctx.sess_match.prev_turn_at,
+            prev_actual_in,
+            prev_raw_refs,
+            &ctx.raw_parsed,
+            &ctx.raw_refs,
+            &usage,
+            true,
+        )
+    } else {
+        sent_diff.clone()
+    };
 
     let cost = ctx.engine.pricing.read().calculate_cost(
         &ctx.sent_parsed.model,
@@ -819,11 +818,10 @@ fn finalize_and_record(
         notes,
     };
 
-    let _ = ctx.engine.store.record_turn(
-        &turn,
-        ctx.engine.source,
-        &ctx.raw_parsed.first_user_preview,
-    );
+    let _ =
+        ctx.engine
+            .store
+            .record_turn(&turn, ctx.engine.source, &ctx.raw_parsed.first_user_preview);
 
     ctx.engine.sessions.record_completion(
         &ctx.sess_match.session_id,

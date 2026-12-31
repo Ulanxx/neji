@@ -57,12 +57,8 @@ pub fn classify_tools(
     tools
         .iter()
         .map(|t| {
-            let group = infer_server_group(
-                &t.name,
-                known_mcp_servers,
-                manual_mappings,
-                &prefix_counts,
-            );
+            let group =
+                infer_server_group(&t.name, known_mcp_servers, manual_mappings, &prefix_counts);
             ToolSchemaSnapshot {
                 name: t.name.clone(),
                 server_group: group,
@@ -111,9 +107,10 @@ fn infer_server_group(
         if (lower_tool.starts_with(&format!("{s_lower}_"))
             || lower_tool.starts_with(&format!("{s_lower}-"))
             || lower_tool.starts_with(&format!("{norm_underscore}_")))
-            && best_match.is_none_or(|b| server.len() > b.len()) {
-                best_match = Some(server);
-            }
+            && best_match.is_none_or(|b| server.len() > b.len())
+        {
+            best_match = Some(server);
+        }
     }
     if let Some(matched) = best_match {
         return matched.clone();
@@ -141,7 +138,17 @@ fn first_underscore_segment(name: &str) -> Option<String> {
 fn is_generic_verb(prefix: &str) -> bool {
     matches!(
         prefix.to_ascii_lowercase().as_str(),
-        "get" | "set" | "list" | "read" | "write" | "create" | "update" | "delete" | "run" | "find" | "search"
+        "get"
+            | "set"
+            | "list"
+            | "read"
+            | "write"
+            | "create"
+            | "update"
+            | "delete"
+            | "run"
+            | "find"
+            | "search"
     )
 }
 
@@ -165,11 +172,31 @@ mod tests {
         manual.insert("bare_custom_tool".to_string(), "internal-crm".to_string());
 
         let defs = vec![
-            RawToolDef { name: "mcp__github__list_issues".into(), byte_len: 400, est_tokens: 105 },
-            RawToolDef { name: "linear_ops_create_ticket".into(), byte_len: 300, est_tokens: 80 },
-            RawToolDef { name: "postgres_query".into(), byte_len: 200, est_tokens: 55 },
-            RawToolDef { name: "bare_custom_tool".into(), byte_len: 100, est_tokens: 28 },
-            RawToolDef { name: "read_file".into(), byte_len: 120, est_tokens: 32 },
+            RawToolDef {
+                name: "mcp__github__list_issues".into(),
+                byte_len: 400,
+                est_tokens: 105,
+            },
+            RawToolDef {
+                name: "linear_ops_create_ticket".into(),
+                byte_len: 300,
+                est_tokens: 80,
+            },
+            RawToolDef {
+                name: "postgres_query".into(),
+                byte_len: 200,
+                est_tokens: 55,
+            },
+            RawToolDef {
+                name: "bare_custom_tool".into(),
+                byte_len: 100,
+                est_tokens: 28,
+            },
+            RawToolDef {
+                name: "read_file".into(),
+                byte_len: 120,
+                est_tokens: 32,
+            },
         ];
         let classified = classify_tools(&defs, &known, &manual);
         assert_eq!(classified[0].server_group, "github");

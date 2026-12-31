@@ -109,7 +109,11 @@ pub fn analyze_turn_diff(
     if let Some(div_idx) = first_diff_idx {
         let p_ref = &prev[div_idx];
         let c_ref = &cur_refs[div_idx];
-        let prev_text = store.get_blob_text(&p_ref.blob_hash).ok().flatten().unwrap_or_default();
+        let prev_text = store
+            .get_blob_text(&p_ref.blob_hash)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
         let cur_text = cur_parsed
             .sections
             .get(div_idx)
@@ -129,11 +133,14 @@ pub fn analyze_turn_diff(
             invalidated_suffix,
         );
 
-        // 若实际依然命中极高比例缓存（例如仅末尾最后一条短消息变化，不在前缀内），判定为 Hit
-        if !is_raw_track
+        // 若已命中的稳定前缀已占预期可缓存前缀的 80% 以上（例如仅末尾极短新输入不同），判定为正常 Hit
+        let raw_prefix_mostly_matched = is_raw_track
             && expected_cacheable_prefix >= min_cacheable_tokens
-            && usage.cache_read_tokens as f64 >= expected_cacheable_prefix as f64 * 0.80
-        {
+            && matched_prefix_tokens as f64 >= prev_total_tokens.max(1) as f64 * 0.80;
+        let sent_cache_mostly_hit = !is_raw_track
+            && expected_cacheable_prefix >= min_cacheable_tokens
+            && usage.cache_read_tokens as f64 >= expected_cacheable_prefix as f64 * 0.80;
+        if sent_cache_mostly_hit || raw_prefix_mostly_matched {
             return DiffAnalysis {
                 status: CacheStatus::Hit,
                 expected_cacheable_prefix_tokens: expected_cacheable_prefix,
@@ -143,7 +150,13 @@ pub fn analyze_turn_diff(
             };
         }
 
-        let fix_prompt = build_fix_prompt(protocol, model, status, Some(&divergence), expected_cacheable_prefix);
+        let fix_prompt = build_fix_prompt(
+            protocol,
+            model,
+            status,
+            Some(&divergence),
+            expected_cacheable_prefix,
+        );
         return DiffAnalysis {
             status,
             expected_cacheable_prefix_tokens: expected_cacheable_prefix,
@@ -157,7 +170,11 @@ pub fn analyze_turn_diff(
     if history_truncated {
         let div_idx = cur_refs.len();
         let p_ref = &prev[div_idx];
-        let prev_text = store.get_blob_text(&p_ref.blob_hash).ok().flatten().unwrap_or_default();
+        let prev_text = store
+            .get_blob_text(&p_ref.blob_hash)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
         let div = FirstDivergence {
             section: p_ref.section.clone(),
             item_index: p_ref.index,
@@ -187,7 +204,8 @@ pub fn analyze_turn_diff(
     // 4. 前缀字节 100% 一致！接下来基于协议断点、TTL 与上游真实 cache_read 判定最终状态
     if is_raw_track {
         // 入站 raw 轨道：检查 Anthropic 缺失或部分断点（即使 sent 轨道被护栏补齐了断点，这里依然能识别源码缺断点）
-        if protocol == WireProtocol::Anthropic && expected_cacheable_prefix >= min_cacheable_tokens {
+        if protocol == WireProtocol::Anthropic && expected_cacheable_prefix >= min_cacheable_tokens
+        {
             if cur_parsed.total_breakpoints == 0 {
                 let fix = build_fix_prompt(
                     protocol,
@@ -368,7 +386,8 @@ fn classify_divergence(
 ) -> (CacheStatus, FirstDivergence) {
     // A. 检查 tools 段：先判断是否是纯顺序漂移或 JSON Schema 键名顺序漂移（100% 可无损修复）
     if p_ref.section == "tools" && c_ref.section == "tools" {
-        let prev_tools: Vec<&SectionRef> = prev_all.iter().filter(|r| r.section == "tools").collect();
+        let prev_tools: Vec<&SectionRef> =
+            prev_all.iter().filter(|r| r.section == "tools").collect();
         let cur_tools: Vec<&SectionRef> = cur_all.iter().filter(|r| r.section == "tools").collect();
 
         if prev_tools.len() == cur_tools.len() {
@@ -566,7 +585,8 @@ fn detect_dynamic_token(before: &str, after: &str) -> Option<&'static str> {
     static RE_REQID: OnceLock<Regex> = OnceLock::new();
 
     let iso = RE_ISO.get_or_init(|| {
-        Regex::new(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?").unwrap()
+        Regex::new(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?")
+            .unwrap()
     });
     if iso.is_match(before) && iso.is_match(after) {
         return Some("timestamp");

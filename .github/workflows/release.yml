@@ -1,0 +1,119 @@
+name: Neji Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  cli-artifacts:
+    name: Build CLI (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: neji-aarch64-apple-darwin.tar.gz
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            asset: neji-x86_64-apple-darwin.tar.gz
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: neji-x86_64-unknown-linux-gnu.tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p neji-cli --target ${{ matrix.target }} --locked
+      - name: Package CLI tarball
+        shell: bash
+        run: |
+          mkdir -p dist-artifacts
+          tar -C "target/${{ matrix.target }}/release" -czf "dist-artifacts/${{ matrix.asset }}" neji
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.target }}
+          path: dist-artifacts/${{ matrix.asset }}
+
+  macos-app:
+    name: Build macOS Menu Bar App (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile && pnpm build
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Tauri macOS .app & .dmg (auto-notarize when Apple secrets present)
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: pnpm exec tauri build --ci --bundles app,dmg -- --locked
+      - name: Collect macOS DMG
+        shell: bash
+        run: |
+          mkdir -p dist-artifacts
+          DMG=$(ls target/release/bundle/dmg/*.dmg | head -n 1)
+          cp "$DMG" "dist-artifacts/Neji-macOS-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist-artifacts/Neji-macOS-arm64.dmg
+
+  publish-release:
+    name: Publish GitHub Release & SHA256SUMS
+    needs: [cli-artifacts, macos-app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd release-files
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+          HAS_APPLE_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' && 'signed & notarized' || 'ad-hoc signed (right-click -> Open or run xattr -cr)' }}
+        run: |
+          gh release create "$TAG_NAME" release-files/* \
+            --title "Neji $TAG_NAME" \
+            --generate-notes \
+            --notes "macOS Desktop signing status: **$HAS_APPLE_SIGNING**. Verify checksums with \`shasum -a 256 -c SHA256SUMS.txt\`."

@@ -74,7 +74,23 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--green);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
 }
 
 button:hover {
@@ -425,11 +441,12 @@ select:focus {
 }
 
 .main-titlebar {
-  height: 46px;
-  padding: 0 16px 0 82px;
+  min-height: 46px;
+  padding: 6px 14px 6px 82px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   border-bottom: 1px solid var(--line);
   background: var(--bg-panel);
   user-select: none;
@@ -437,7 +454,20 @@ select:focus {
 }
 
 .main-titlebar.web-mode {
-  padding-left: 16px;
+  padding-left: 14px;
+}
+
+.titlebar-metrics {
+  display: flex;
+  gap: 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1160px) {
+  .titlebar-hide-compact {
+    display: none !important;
+  }
 }
 
 .main-titlebar button,
@@ -603,15 +633,28 @@ select:focus {
 
 .section-row {
   display: grid;
-  grid-template-columns: 160px 1fr 90px 90px;
+  grid-template-columns: minmax(220px, 300px) 1fr 84px 80px;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--bg-card);
   margin-bottom: 6px;
   font-size: 12px;
+}
+
+.section-label-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.section-label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .section-row.hit {

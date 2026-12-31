@@ -78,20 +78,14 @@ impl PricingCatalog {
 
         // 2. 匹配内置表：先精确，再最长前缀匹配（自动覆盖带日期后缀模型如 -20250929）
         for candidate in [normalized.as_str(), stripped] {
-            if let Some(exact) = self
-                .builtin
-                .iter()
-                .find(|p| p.model_pattern == candidate)
-            {
+            if let Some(exact) = self.builtin.iter().find(|p| p.model_pattern == candidate) {
                 return Some(exact.clone());
             }
         }
 
         let mut best: Option<&ModelPrice> = None;
         for p in &self.builtin {
-            if stripped.starts_with(&p.model_pattern)
-                || normalized.starts_with(&p.model_pattern)
-            {
+            if stripped.starts_with(&p.model_pattern) || normalized.starts_with(&p.model_pattern) {
                 match best {
                     None => best = Some(p),
                     Some(prev) if p.model_pattern.len() > prev.model_pattern.len() => {
@@ -164,7 +158,8 @@ impl PricingCatalog {
 
         // 保守下界浪费估算：仅对可避免代码/配置类 Miss 计算
         let wasted_miss = if sent_status.is_avoidable_miss() {
-            let missed_tokens = expected_cacheable_prefix_tokens.saturating_sub(usage.cache_read_tokens);
+            let missed_tokens =
+                expected_cacheable_prefix_tokens.saturating_sub(usage.cache_read_tokens);
             // 若发生重复 cache write，则浪费差额为 write 单价 - read 单价；否则为普通输入单价 - read 单价
             let effective_miss_unit = if usage.cache_write_1h_tokens > 0 && missed_tokens > 0 {
                 price.cache_write_1h_per_mtok
@@ -183,7 +178,9 @@ impl PricingCatalog {
             && !sent_status.is_avoidable_miss()
             && usage.cache_read_tokens > 0
         {
-            let protected = usage.cache_read_tokens.min(expected_cacheable_prefix_tokens.max(usage.cache_read_tokens));
+            let protected = usage
+                .cache_read_tokens
+                .min(expected_cacheable_prefix_tokens.max(usage.cache_read_tokens));
             (protected as f64 * (price.input_per_mtok - price.cache_read_per_mtok).max(0.0)) / m
         } else {
             0.0
@@ -222,15 +219,13 @@ pub fn normalize_model_id(raw: &str) -> String {
 }
 
 fn strip_vendor_prefix(model: &str) -> &str {
-    model.rsplit_once('/').map(|(_, tail)| tail).unwrap_or(model)
+    model
+        .rsplit_once('/')
+        .map(|(_, tail)| tail)
+        .unwrap_or(model)
 }
 
-fn anthropic_price(
-    pattern: &str,
-    input: f64,
-    output: f64,
-    min_cacheable: u64,
-) -> ModelPrice {
+fn anthropic_price(pattern: &str, input: f64, output: f64, min_cacheable: u64) -> ModelPrice {
     ModelPrice {
         model_pattern: pattern.to_string(),
         input_per_mtok: round6(input),
