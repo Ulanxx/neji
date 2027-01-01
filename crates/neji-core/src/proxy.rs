@@ -589,8 +589,13 @@ async fn handle_proxy_request(State(engine): State<Arc<NejiEngine>>, req: Reques
         }
     }
 
-    let actually_rewritten = rewrite.modified && !used_raw_fallback;
-    let (sent_parsed, sent_refs) = if actually_rewritten {
+    // 仅当护栏真正改写了提示词前缀（工具排序 / Schema 键序 / Anthropic 自动断点）时才启用双轨比对，
+    // 单纯注入 OpenAI `stream_options.include_usage` 属于只读统计增强，不视为前缀护栏改写。
+    let prefix_rewritten = !used_raw_fallback
+        && (rewrite.action.stabilized_tools_order
+            || rewrite.action.stabilized_schema_keys
+            || rewrite.action.injected_breakpoints > 0);
+    let (sent_parsed, sent_refs) = if prefix_rewritten {
         let sp = parse_request(protocol, &rewrite.body, explicit_session);
         let sr = persist_sections(&engine.store, &sp.sections);
         (sp, sr)
@@ -618,7 +623,7 @@ async fn handle_proxy_request(State(engine): State<Arc<NejiEngine>>, req: Reques
         raw_refs,
         sent_parsed,
         sent_refs,
-        actually_rewritten,
+        actually_rewritten: prefix_rewritten,
         action: rewrite.action,
         dry_run_breakpoint_tokens: rewrite.dry_run_breakpoint_tokens,
         auth_fp,

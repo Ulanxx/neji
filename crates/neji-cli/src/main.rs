@@ -599,9 +599,19 @@ fn evaluate_ci_gates(
         .filter(|t| t.raw_cache_status.is_stabilizable())
         .count();
 
-    let total_cost_usd: f64 = turns.iter().filter_map(|t| t.cost.actual_cost_usd).sum();
-    let total_saved_usd: f64 = turns.iter().filter_map(|t| t.cost.saved_by_cache_usd).sum();
-    let total_wasted_usd: f64 = turns.iter().filter_map(|t| t.cost.wasted_miss_usd).sum();
+    // 使用 fold(0.0, ...) 避免 Rust 空 f64 迭代器 sum() 返回 IEEE-754 负零 (-0.0)
+    let total_cost_usd: f64 = turns
+        .iter()
+        .filter_map(|t| t.cost.actual_cost_usd)
+        .fold(0.0, |acc, v| acc + v);
+    let total_saved_usd: f64 = turns
+        .iter()
+        .filter_map(|t| t.cost.saved_by_cache_usd)
+        .fold(0.0, |acc, v| acc + v);
+    let total_wasted_usd: f64 = turns
+        .iter()
+        .filter_map(|t| t.cost.wasted_miss_usd)
+        .fold(0.0, |acc, v| acc + v);
     let unpriced_turns = turns.iter().filter(|t| t.cost.unpriced).count();
 
     // 按会话分组检查重复工具死循环
