@@ -52,7 +52,7 @@ curl -fsSL https://github.com/Ulanxx/neji/releases/latest/download/neji-aarch64-
 sudo mv neji /usr/local/bin/neji
 ```
 
-> **macOS Gatekeeper note**: `v0.1.0` binaries are ad-hoc signed; on first launch right-click **Neji.app → Open** (or run `xattr -cr /Applications/Neji.app`). A Homebrew formula is included in [packaging/homebrew/neji.rb](packaging/homebrew/neji.rb).
+> **macOS Gatekeeper note**: Prebuilt macOS binaries are currently ad-hoc signed; on first launch right-click **Neji.app → Open** (or run `xattr -cr /Applications/Neji.app`). A Homebrew formula is included in [packaging/homebrew/neji.rb](packaging/homebrew/neji.rb).
 
 ---
 
