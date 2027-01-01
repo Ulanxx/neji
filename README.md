@@ -38,6 +38,24 @@ Point your agent SDK (`ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL`) at `127.0.0.1:43
 
 ---
 
+## Install
+
+Download prebuilt binaries from [GitHub Releases](https://github.com/Ulanxx/neji/releases/latest):
+
+- **macOS Desktop App (Apple Silicon)**: `Neji-macOS-arm64.dmg`
+- **macOS CLI (Apple Silicon / Intel)**: `neji-aarch64-apple-darwin.tar.gz` / `neji-x86_64-apple-darwin.tar.gz`
+- **Linux CLI (`x86_64`)**: `neji-x86_64-unknown-linux-gnu.tar.gz`
+
+```bash
+# Example: install CLI on macOS Apple Silicon (verify against SHA256SUMS.txt)
+curl -fsSL https://github.com/Ulanxx/neji/releases/latest/download/neji-aarch64-apple-darwin.tar.gz | tar -xz
+sudo mv neji /usr/local/bin/neji
+```
+
+> **macOS Gatekeeper note**: `v0.1.0` binaries are ad-hoc signed; on first launch right-click **Neji.app → Open** (or run `xattr -cr /Applications/Neji.app`). A Homebrew formula is included in [packaging/homebrew/neji.rb](packaging/homebrew/neji.rb).
+
+---
+
 ## Quick Start
 
 ```bash
