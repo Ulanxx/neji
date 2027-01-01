@@ -280,6 +280,14 @@ fn builtin_prices() -> Vec<ModelPrice> {
         openai_price("o4-mini", 1.1, 4.4, 0.275),
         openai_price("o3-mini", 1.1, 4.4, 0.55),
         openai_price("o3", 2.0, 8.0, 0.5),
+        // DeepSeek / Kimi / GLM 等常见 OpenAI 兼容与中转站主力模型（参考公开美元单价，可随时自定义覆盖）
+        openai_price("deepseek-chat", 0.27, 1.10, 0.07),
+        openai_price("deepseek-reasoner", 0.55, 2.19, 0.14),
+        openai_price("deepseek-v3", 0.27, 1.10, 0.07),
+        openai_price("deepseek-r1", 0.55, 2.19, 0.14),
+        openai_price("kimi-k2", 0.60, 2.50, 0.15),
+        openai_price("glm-4.5", 0.60, 2.20, 0.11),
+        openai_price("glm-4", 0.50, 1.50, 0.10),
     ]
 }
 

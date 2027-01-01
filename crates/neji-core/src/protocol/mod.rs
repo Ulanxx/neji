@@ -650,17 +650,31 @@ fn extract_anthropic_usage(u: &Value, usage: &mut TokenUsage) {
 
 fn extract_openai_chat_usage(u: &Value, usage: &mut TokenUsage) {
     let prompt = u.get("prompt_tokens").and_then(|x| x.as_u64()).unwrap_or(0);
+    // 兼容 OpenAI (`prompt_tokens_details.cached_tokens`)、DeepSeek (`prompt_cache_hit_tokens`)
+    // 与部分中转站透传的 Anthropic 顶层缓存字段 (`cache_read_input_tokens` / `cache_creation_input_tokens`)
     let cached = u
         .get("prompt_tokens_details")
         .and_then(|d| d.get("cached_tokens"))
         .and_then(|x| x.as_u64())
+        .or_else(|| u.get("prompt_cache_hit_tokens").and_then(|x| x.as_u64()))
+        .or_else(|| u.get("cache_read_input_tokens").and_then(|x| x.as_u64()))
+        .unwrap_or(0);
+    let cache_write = u
+        .get("prompt_tokens_details")
+        .and_then(|d| d.get("cache_write_tokens"))
+        .and_then(|x| x.as_u64())
+        .or_else(|| {
+            u.get("cache_creation_input_tokens")
+                .and_then(|x| x.as_u64())
+        })
         .unwrap_or(0);
     let completion = u
         .get("completion_tokens")
         .and_then(|x| x.as_u64())
         .unwrap_or(0);
     usage.cache_read_tokens = cached;
-    usage.uncached_input_tokens = prompt.saturating_sub(cached);
+    usage.cache_write_5m_tokens = cache_write;
+    usage.uncached_input_tokens = prompt.saturating_sub(cached).saturating_sub(cache_write);
     usage.output_tokens = completion;
 }
 
@@ -1093,5 +1107,22 @@ mod tests {
         assert_eq!(usage.uncached_input_tokens, 1040);
         assert_eq!(usage.output_tokens, 88);
         assert_eq!(text, "Hi!");
+    }
+
+    #[test]
+    fn parses_deepseek_and_relay_chat_cache_fields() {
+        let deepseek_body = json!({
+            "id": "chatcmpl_ds",
+            "choices": [{"finish_reason": "stop", "message": {"content": "ok"}}],
+            "usage": {
+                "prompt_tokens": 2200,
+                "completion_tokens": 20,
+                "prompt_cache_hit_tokens": 1792
+            }
+        });
+        let (usage, _, _) = parse_non_stream_response(WireProtocol::OpenaiChat, &deepseek_body);
+        assert_eq!(usage.cache_read_tokens, 1792);
+        assert_eq!(usage.uncached_input_tokens, 408);
+        assert_eq!(usage.output_tokens, 20);
     }
 }
